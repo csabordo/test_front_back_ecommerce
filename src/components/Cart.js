@@ -1,149 +1,133 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { FaTrashAlt } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
-import { useLocation } from "react-router-dom";
+import axios from "axios";
 import { useCart } from "../context/CartContext";
 import "./Cart.css";
 
-const Cart = () => {
-  const navigate = useNavigate();
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8082";
 
-  const { cartItems, setCartItems, removeFromCart } = useCart();
-  const location = useLocation();
+const Cart = () => {
+  const { cart, removeFromCart, updateQuantity } = useCart();
+  const navigate = useNavigate();
+  const token = localStorage.getItem("token");
+
+  // NEW STATE: Manage selected items for checkout/total
+  const [selectedItems, setSelectedItems] = useState({});
 
   useEffect(() => {
-    if (location.state?.removeItems) {
-        location.state.removeItems.forEach(item => {
-        removeFromCart(item.id);
-        });
-    }
-  }, [location.state, removeFromCart]);
+    // Initialize selectedItems state when cart changes
+    const initialSelected = {};
+    cart.forEach(item => {
+      // By default, select all items when cart loads
+      initialSelected[item.id] = true;
+    });
+    setSelectedItems(initialSelected);
+  }, [cart]);
 
-
-  const handleIncrease = id => {
-    const updatedCart = cartItems.map(item =>
-      item.id === id ? { ...item, quantity: item.quantity + 1 } : item
-    );
-    setCartItems(updatedCart);
-    localStorage.setItem("cart", JSON.stringify(updatedCart));
-  };
-
-  const handleDecrease = id => {
-    const updatedCart = cartItems.map(item =>
-      item.id === id && item.quantity > 1
-        ? { ...item, quantity: item.quantity - 1 }
-        : item
-    );
-    setCartItems(updatedCart);
-    localStorage.setItem("cart", JSON.stringify(updatedCart));
-  };
-
-  const handleSelect = id => {
-    const updatedCart = cartItems.map(item =>
-      item.id === id ? { ...item, selected: !item.selected } : item
-    );
-    setCartItems(updatedCart);
-    localStorage.setItem("cart", JSON.stringify(updatedCart));
-  };
-
-  const handleSelectAll = checked => {
-    const updatedCart = cartItems.map(item => ({
-      ...item,
-      selected: checked
+  const handleCheckboxChange = (id) => {
+    setSelectedItems(prev => ({
+      ...prev,
+      [id]: !prev[id]
     }));
-    setCartItems(updatedCart);
-    localStorage.setItem("cart", JSON.stringify(updatedCart));
   };
 
-  const selectedItems = cartItems.filter(item => item.selected);
-  const totalPrice = selectedItems.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
+  const handleSelectAll = () => {
+    const allSelected = Object.keys(selectedItems).length === cart.length && cart.every(item => selectedItems[item.id]);
 
-  const allSelected =
-    cartItems.length > 0 && cartItems.every(item => item.selected);
+    const newSelection = {};
+    cart.forEach(item => {
+      newSelection[item.id] = !allSelected;
+    });
+    setSelectedItems(newSelection);
+  };
+
+  const getImagePath = (image) => {
+    if (!image) return "";
+    if (/^https?:\/\//i.test(image)) return image;
+    const cleaned = image.replace(/^\/+/, "");
+    return cleaned.startsWith("storage/") ? `${API_BASE_URL}/${cleaned}` : `${API_BASE_URL}/storage/${cleaned}`;
+  };
+
+  const selectedCartItems = cart.filter(item => selectedItems[item.id]);
+
+  // Calculate total price based *only* on selected items
+  const totalPrice = selectedCartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  const totalQuantity = selectedCartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleCheckout = () => {
-    if (selectedItems.length === 0) {
-      alert("Please select at least one item before proceeding to checkout.");
+    if (selectedCartItems.length === 0) {
+      alert("Please select at least one item to checkout.");
       return;
     }
-    navigate("/checkout", { state: { cartItems: selectedItems } });
+
+    // Only pass selected items to the Checkout page
+    navigate("/checkout", { state: { cartItems: selectedCartItems } });
   };
+
+  const isSelectAllChecked = cart.length > 0 && cart.every(item => selectedItems[item.id]);
 
   return (
     <div className="cart-container">
-      <h2 className="cart-title">Shopping Cart</h2>
-
-      {cartItems.length === 0 ? (
-        <div className="no-items">No items in your cart.</div>
+      <h2>Shopping Cart</h2>
+      {cart.length === 0 ? (
+        <p>No items in your cart.</p>
       ) : (
         <>
+          {/* NEW WRAPPER CLASS for scrolling */}
           <div className="cart-list-wrapper">
             <div className="cart-list">
-              {cartItems.map(item => (
+              {cart.map(item => (
                 <div key={item.id} className="cart-item">
+                  {/* NEW CHECKBOX CLASS */}
                   <input
                     type="checkbox"
-                    checked={item.selected || false}
-                    onChange={() => handleSelect(item.id)}
                     className="cart-checkbox"
+                    checked={!!selectedItems[item.id]}
+                    onChange={() => handleCheckboxChange(item.id)}
                   />
-                  <img src={item.image} alt={item.name} className="cart-image" />
+                  {/* NEW IMAGE CLASS */}
+                  <img src={getImagePath(item.image)} alt={item.name} className="cart-image" />
                   <div className="cart-details">
+                    {/* NEW NAME/PRICE CLASSES */}
                     <p className="cart-name">{item.name}</p>
-                    <p className="cart-price" style={{ color: "#FF7E0D" }}>
-                      ₱{item.price}
-                    </p>
+                    <p className="cart-price">₱{item.price}</p>
+                    <div className="cart-actions">
+                      {/* NEW BUTTON/INPUT CLASSES */}
+                      <button className="qty-btn" onClick={() => updateQuantity(item.id, item.quantity - 1)}>-</button>
+                      <input type="text" value={item.quantity} readOnly className="qty-input" />
+                      <button className="qty-btn" onClick={() => updateQuantity(item.id, item.quantity + 1)}>+</button>
+                    </div>
                   </div>
-                  <div className="cart-actions">
-                    <button
-                      onClick={() => handleDecrease(item.id)}
-                      className="qty-btn"
-                    >
-                      -
-                    </button>
-                    <input
-                      type="text"
-                      value={item.quantity}
-                      readOnly
-                      className="qty-input"
-                    />
-                    <button
-                      onClick={() => handleIncrease(item.id)}
-                      className="qty-btn"
-                    >
-                      +
-                    </button>
-                  </div>
-                  <FaTrashAlt
-                    className="trash-icon"
-                    onClick={() => removeFromCart(item.id)}
-                  />
+                  {/* NEW TRASH ICON CLASS */}
+                  <FaTrashAlt className="trash-icon" onClick={() => removeFromCart(item.id)} />
                 </div>
               ))}
             </div>
           </div>
-
+          {/* NEW FOOTER STRUCTURE */}
           <div className="cart-footer">
             <div className="footer-left">
               <label className="select-all">
                 <input
                   type="checkbox"
-                  checked={allSelected}
-                  onChange={e => handleSelectAll(e.target.checked)}
+                  checked={isSelectAllChecked}
+                  onChange={handleSelectAll}
                 />
-                Select All
+                Select All ({selectedCartItems.length}/{cart.length})
               </label>
             </div>
             <div className="footer-right">
-              <p className="cart-total">
-                TOTAL:{" "}
-                <span style={{ color: "#FF7E0D" }}>₱{totalPrice}</span>
-              </p>
-              <button className="checkout-btn" onClick={handleCheckout}>
-                Check Out
+              <div className="cart-total">
+                Total: <span className="cart-total-price">₱{totalPrice.toFixed(2)}</span>
+              </div>
+              <button 
+                className="checkout-btn" 
+                onClick={handleCheckout} 
+                disabled={selectedCartItems.length === 0}
+              >
+                CHECKOUT ({totalQuantity})
               </button>
             </div>
           </div>

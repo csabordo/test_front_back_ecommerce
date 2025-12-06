@@ -1,28 +1,82 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Checkout.css";
 import { useCart } from "../context/CartContext";
 
-// Ensure this matches your Laravel API address
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8082";
 
 function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
-  // Get removeFromCart from context to clear items on successful order
-  const { removeFromCart } = useCart(); 
+  const { removeFromCart } = useCart(); // to clear cart on success
 
   const cartItems = location.state?.cartItems || [];
 
-  // STATE FOR CUSTOMER DETAILS (Based on Order Model fillable fields)
+  // --- 1. CUSTOMER DETAILS - INITIAL STATE (Empty to be filled by API) ---
   const [customerDetails, setCustomerDetails] = useState({
-    customer_name: "Juan Dela Cruz", // Hardcoded for this demo
-    customer_email: "juan.d@example.com", // Hardcoded for this demo
-    customer_phone: "09123456789", // Hardcoded for this demo
-    customer_address: "123 Barangay Street, Sampaloc, Manila, Philippines", // Hardcoded for this demo
+    customer_name: "", // Initial empty state
+    customer_email: "", // Initial empty state
+    customer_phone: "", // Initial empty state
+    customer_address: "", // Initial empty state
   });
-  
+
   const [paymentMethod, setPaymentMethod] = useState("cod");
+
+  // --- HANDLER TO UPDATE CUSTOMER DETAILS ---
+  const handleDetailChange = (e) => {
+    const { name, value } = e.target;
+    setCustomerDetails((prevDetails) => ({
+      ...prevDetails,
+      [name]: value,
+    }));
+  };
+  // ------------------------------------------
+
+  // --- 2. FETCH USER PROFILE DATA ON LOAD ---
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        // If no token, user is not logged in, we leave the form empty
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/profile`, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          // If profile fetch fails (e.g., token expired), log out the user
+          console.error("Failed to fetch profile. Token may be invalid.");
+          // You might want to navigate to login page here: navigate('/login');
+          return;
+        }
+
+        const userData = await response.json();
+        
+        // Use the fetched data to autofill the form
+        setCustomerDetails({
+          // The API response fields must match the state keys
+          customer_name: userData.name || '',
+          customer_email: userData.email || '',
+          customer_phone: userData.phone || '',
+          customer_address: userData.address || '',
+        });
+
+      } catch (e) {
+        console.error("Error fetching user profile:", e);
+      }
+    };
+
+    fetchUserProfile();
+  }, [navigate]); // Dependency array ensures this runs only once after initial render
+  // ------------------------------------------
+
 
   const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const merchandiseSubtotal = cartItems.reduce(
@@ -31,74 +85,63 @@ function Checkout() {
   );
 
   let shippingSubtotal = totalQuantity * 36;
-  if (merchandiseSubtotal > 1000) shippingSubtotal += 70; // Example shipping logic
+  if (merchandiseSubtotal > 1000) shippingSubtotal += 70;
 
   const totalPayment = merchandiseSubtotal + shippingSubtotal;
 
   const handlePlaceOrder = async () => {
-    if (cartItems.length === 0) {
-      alert("No items selected for checkout.");
+    const token = localStorage.getItem("token");
+    if (!token) {
+      alert("You must be logged in to place an order.");
       return;
     }
+    
+    // Simple validation (can be more robust)
+    if (!customerDetails.customer_name || !customerDetails.customer_address) {
+        alert("Please fill in your Name and Delivery Address.");
+        return;
+    }
 
-    // Construct the data payload for the OrderController@store endpoint
+    // Only send the necessary customer details
     const orderData = {
-      // Order details (maps to Order model's fillable fields)
       customer_name: customerDetails.customer_name,
       customer_email: customerDetails.customer_email,
       customer_phone: customerDetails.customer_phone,
       customer_address: customerDetails.customer_address,
-      
-      // Totals
-      total_amount: totalPayment,
-      status: "Pending", // Default status
-
-      // Order Items (maps to OrderItem model's expected structure)
-      order_items: cartItems.map(item => ({
-        product_id: item.id,
-        quantity: item.quantity,
-        price_at_purchase: item.price, // Use current price in cart
-      })),
-
-      // Include payment method for context
-      payment_method: paymentMethod, 
+      // The backend calculates 'total_amount' based on the stored cart.
     };
 
     try {
-      // POST request handled by OrderController@store
-      const response = await fetch(`${API_BASE_URL}/api/orders`, {
-        method: 'POST',
+      const response = await fetch(`${API_BASE_URL}/api/orders`, { 
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          // Add Authorization header if authentication is implemented
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify(orderData),
       });
 
       if (!response.ok) {
-        // Attempt to get detailed error from the server
-        const errorDetail = await response.json().catch(() => ({ message: 'No detailed error message from server.' }));
-        console.error("Order API Error:", errorDetail);
-        throw new Error(`Order placement failed! Status: ${response.status}. Details: ${errorDetail.message}`);
+        let errorMessage = "Order failed";
+        try {
+            const err = await response.json();
+            errorMessage = err.message || errorMessage;
+        } catch (jsonError) {
+            errorMessage = response.statusText || errorMessage;
+        }
+        throw new Error(errorMessage);
       }
 
-      // Successful order placement
       const result = await response.json();
-      console.log("Order placed successfully:", result);
+      alert("Success! Order ID: " + result.order_id);
       
-      alert("Order placed successfully! Order ID: " + (result.id || 'N/A'));
-
-      // CLEAR ITEMS FROM CART CONTEXT on successful order
-      cartItems.forEach(item => {
-        removeFromCart(item.id);
-      });
-
-      // Navigate to home or a confirmation page
-      navigate("/"); 
+      // Navigate and force a reload to trigger CartContext to fetch the now-empty cart.
+      navigate("/");
+      window.location.reload(); 
 
     } catch (e) {
+      alert("Failed to place order: " + e.message);
       console.error("Error placing order:", e);
-      alert("Failed to place order. Please check the backend API. Error: " + e.message);
     }
   };
 
@@ -106,14 +149,60 @@ function Checkout() {
     <div className="checkout-container">
       <h2>CHECKOUT</h2>
       <div className="checkout-card">
-        {/* Customer Address Section */}
+        
+        {/* Delivery Address - NOW USES EDITABLE INPUTS */}
+        <h3>Delivery Details 🚚</h3>
         <div className="address-section">
-          <strong>Delivery Address:</strong>{" "}
-          {customerDetails.customer_name}, {customerDetails.customer_address},
-          {customerDetails.customer_phone}
+          
+          <label>
+            Name:
+            <input 
+                type="text" 
+                name="customer_name" 
+                value={customerDetails.customer_name}
+                onChange={handleDetailChange}
+                required
+                // Add placeholder while data is loading/not logged in
+                placeholder="Full Name"
+            />
+          </label>
+          <label>
+            Phone:
+            <input 
+                type="tel" 
+                name="customer_phone" 
+                value={customerDetails.customer_phone}
+                onChange={handleDetailChange}
+                required
+                placeholder="09..."
+            />
+          </label>
+          <label>
+            Email:
+            <input 
+                type="email" 
+                name="customer_email" 
+                value={customerDetails.customer_email}
+                onChange={handleDetailChange}
+                required
+                placeholder="name@example.com"
+            />
+          </label>
+          <label>
+            Address:
+            <textarea 
+                name="customer_address" 
+                value={customerDetails.customer_address}
+                onChange={handleDetailChange}
+                required
+                placeholder="123 Street, City, Country"
+            />
+          </label>
         </div>
-
-        <h3>Products Ordered</h3>
+        
+        <hr/>
+        
+        <h3>Products Ordered 📦</h3>
         <div className="order-table-container">
           <table className="order-table">
             <thead>
@@ -127,17 +216,11 @@ function Checkout() {
             <tbody>
               {cartItems.map((item) => (
                 <tr key={item.id}>
-                  <td
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                    }}
-                  >
+                  <td style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <img src={item.image} alt={item.name} width="50" />
                     {item.name}
                   </td>
-                  <td>₱{item.price}</td>
+                  <td>₱{item.price.toFixed(2)}</td>
                   <td>{item.quantity}</td>
                   <td>₱{(item.price * item.quantity).toFixed(2)}</td>
                 </tr>
@@ -145,8 +228,10 @@ function Checkout() {
             </tbody>
           </table>
         </div>
+        
+        <hr/>
 
-        <h3>Payment Method</h3>
+        <h3>Payment Method 💳</h3>
         <div className="payment-options">
           <label>
             <input
@@ -155,7 +240,7 @@ function Checkout() {
               checked={paymentMethod === "cod"}
               onChange={(e) => setPaymentMethod(e.target.value)}
             />
-            COD
+            **COD** (Cash on Delivery)
           </label>
           <label>
             <input
@@ -168,6 +253,8 @@ function Checkout() {
           </label>
         </div>
 
+        <hr/>
+
         <div className="checkout-summary">
           <div>
             <span>Merchandise Subtotal</span>
@@ -179,13 +266,11 @@ function Checkout() {
           </div>
           <div className="total-payment">
             <span>Total Payment</span>
-            <span>₱{totalPayment.toFixed(2)}</span>
+            <span>**₱{totalPayment.toFixed(2)}**</span>
           </div>
         </div>
 
-        <div
-          style={{ display: "flex", justifyContent: "flex-end", marginTop: "20px" }}
-        >
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "20px" }}>
           <button className="place-order-btn" onClick={handlePlaceOrder}>
             PLACE ORDER
           </button>

@@ -16,6 +16,17 @@ h2 {
   letter-spacing: 1px;
 }
 
+/* New: Style for h3 elements */
+h3 {
+    margin-top: 25px;
+    margin-bottom: 15px;
+    color: #333;
+    font-size: 1.3rem;
+    font-weight: 600;
+    border-bottom: 2px solid #FF7E0D; /* Optional: adds a nice accent line */
+    padding-bottom: 5px;
+}
+
 .checkout-card {
   max-width: 900px;
   margin: 0 auto;
@@ -32,7 +43,53 @@ h2 {
   margin-bottom: 25px;
   font-size: 0.95rem;
   color: #333;
+  /* New: Enable Flex or Grid for layout */
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* Two columns on large screens */
+  gap: 15px;
 }
+
+/* New: Styles for the labels and inputs inside .address-section */
+.address-section label {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #555;
+    gap: 5px;
+}
+
+/* Make Address textarea span two columns */
+.address-section label:last-child {
+    grid-column: 1 / -1;
+}
+
+.address-section input[type="text"],
+.address-section input[type="tel"],
+.address-section input[type="email"],
+.address-section textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    box-sizing: border-box; /* Important for padding/border not to increase width */
+    transition: border-color 0.2s;
+}
+
+.address-section input:focus,
+.address-section textarea:focus {
+    border-color: #FF7E0D;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(255, 126, 13, 0.2);
+}
+
+.address-section textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+/* End of New Address/Input Styles */
+
 
 .order-table {
   width: 100%;
@@ -124,5 +181,8 @@ h2 {
   .place-order-btn {
     width: 100%; 
   }
+  /* New: Make address fields single column on smaller screens */
+  .address-section {
+    grid-template-columns: 1fr;
+  }
 }
-
