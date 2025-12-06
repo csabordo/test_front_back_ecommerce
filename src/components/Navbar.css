@@ -1,16 +1,21 @@
 .nav-outer {
   background: #ffffff;
   border-bottom: 1px solid rgba(0,0,0,0.05);
+  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
 }
 
-/* center content and spacing */
 .nav-inner {
   max-width: 1180px;
   margin: 0 auto;
   display: flex;
   align-items: center;
-  gap: 20px;
+  justify-content: space-between;
   padding: 12px 18px;
+  gap: 20px;
+  box-sizing: border-box;
 }
 
 .logo {
@@ -22,28 +27,23 @@
 }
 
 .logo span {
-  color: #ff7a00; 
+  color: #ff7a00;
 }
 
+/* Navigation Links */
 .nav-links {
   display: flex;
   gap: 24px;
-  margin-left: 18px;
   list-style: none;
   font-weight: 700;
   letter-spacing: 0.6px;
   color: #111;
+  transition: all 0.3s ease;
 }
 
 .nav-links li {
   cursor: pointer;
   position: relative;
-  transition: color 0.3s ease;
-}
-
-/* ✅ hover effect for nav links */
-.nav-links li:hover {
-  color: #ff7a00;
 }
 
 .nav-links li::after {
@@ -61,28 +61,33 @@
   width: 100%;
 }
 
-/* push links to center-ish area while allowing search to be wide */
-.nav-inner {
-  justify-content: space-between;
+.nav-links a {
+  color: black;
+  text-decoration: none;
 }
 
-/* right area (search and icons) */
+.nav-links a:hover {
+  color: #ff7a00;
+}
+
+/* Right area: search and icons */
 .nav-right {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-/* large rounded search pill (empty placeholder like screenshot) */
+/* Search Pill */
 .search-pill {
-  width: 320px;              /* wide grey pill from screenshot */
-  height: 28px;
+  width: 320px;
+  height: 34px;
   background: #e9e9e9;
   border-radius: 18px;
   display: flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 0 12px;
 }
+
 .search-pill input {
   border: none;
   background: transparent;
@@ -91,37 +96,72 @@
   font-size: 13px;
 }
 
-/* circular icon backgrounds */
+/* Icons */
 .icon-circle {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: transparent;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  border: 1px solid rgba(0,0,0,0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0,0,0,0.08);
   cursor: pointer;
+  transition: all 0.3s ease;
 }
+
 .icon-circle svg {
   font-size: 16px;
+  color: #000;
 }
 
-/* responsive small adjustments */
-@media (max-width: 900px) {
-  .search-pill { width: 160px; }
-  .nav-links { display: none; }
-}
-
-
-/* Cart  */
-.nav-links a,
-.icon-circle {
-  color: black;
-  text-decoration: none;
-}
-
-.nav-links a:hover,
 .icon-circle:hover {
-  color: #f57c00; /* orange hover if you want */
+  background: rgba(255, 122, 0, 0.1);
+  border-color: #ff7a00;
+  color: #ff7a00;
+}
+
+/* Hamburger Icon */
+.hamburger-icon {
+  display: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #000;
+}
+
+/* Mobile dropdown menu */
+@media (max-width: 900px) {
+  .search-pill {
+    width: 140px;
+  }
+
+  .nav-links {
+    position: absolute;
+    top: 64px;
+    right: 0;
+    background: #ffffff;
+    flex-direction: column;
+    width: 200px;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    padding: 10px 0;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-10px);
+  }
+
+  .nav-links.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .nav-links li {
+    margin: 8px 0;
+    text-align: center;
+  }
+
+  .hamburger-icon {
+    display: block;
+  }
 }
